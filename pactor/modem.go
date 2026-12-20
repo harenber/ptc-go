@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/albenik/go-serial/v2"
 	"github.com/howeyc/crc16"
+	"go.bug.st/serial"
 )
 
 const network = "pactor"
@@ -59,7 +59,7 @@ type Modem struct {
 	state    State
 	stateOld State
 
-	device        *serial.Port
+	device        serial.Port
 	mux           pmux
 	wg            sync.WaitGroup
 	flags         pflags
@@ -121,7 +121,12 @@ func OpenModem(path string, baudRate int, myCall string, initScript string, cmdl
 	}
 
 	//Setup serial device
-	if p.device, err = serial.Open(p.devicePath, serial.WithBaudrate(baudRate), serial.WithReadTimeout(SerialTimeout)); err != nil {
+	if p.device, err = serial.Open(p.devicePath, &serial.Mode{BaudRate: baudRate}); err != nil {
+		writeDebug(err.Error(), 1)
+		return nil, err
+	}
+	if err = p.device.SetReadTimeout(SerialTimeout * time.Millisecond); err != nil {
+		p.device.Close()
 		writeDebug(err.Error(), 1)
 		return nil, err
 	}
@@ -159,7 +164,7 @@ func OpenModem(path string, baudRate int, myCall string, initScript string, cmdl
 			return nil, err
 		}
 		if strings.Contains(res, "ERROR") {
-			return nil, fmt.Errorf(`Command "` + cmd + `" not accepted: ` + res)
+			return nil, fmt.Errorf("Command %q not accepted: %s", cmd, res)
 		}
 	}
 
